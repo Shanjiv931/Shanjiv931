@@ -6,7 +6,8 @@
 <title>Shanjiv // Singularity</title>
 <meta name="description" content="Projects by Shanjiv, orbiting a ray-traced black hole.">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&family=Cinzel:wght@500;800&family=Noto+Sans+Egyptian+Hieroglyphs&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&family=Cinzel:wght@500;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Egyptian+Hieroglyphs&display=swap&text=%F0%93%82%80%F0%93%85%B1%F0%93%86%93%F0%93%8B%B9%F0%93%86%A3%F0%93%85%86%F0%93%85%93%F0%93%86%91%F0%93%83%AD%F0%93%88%96%F0%93%8F%8F%F0%93%80%80%F0%93%82%9D%F0%93%89%90%F0%93%83%80" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 :root{--ember:#ff9d42;--light:#fff1d6;--dim:#c9a58a}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -50,9 +51,16 @@ section{padding-left:max(6vw,62px);padding-right:max(6vw,62px)}
 #top::before{content:'';position:absolute;left:0;right:0;bottom:0;height:52vh;z-index:-1;pointer-events:none;background:radial-gradient(60% 70% at 50% 55%,rgba(3,1,0,.72),transparent 75%)}
 #top{position:relative}
 #top p{color:#f0d9ba}
+#poster img{position:fixed;inset:0;width:100%;height:100lvh;object-fit:cover}
+canvas{opacity:0;transition:opacity .8s}
+canvas.live{opacity:1}
+@media (pointer:coarse),(max-width:800px){.card{backdrop-filter:none}}
+@media (max-width:420px){.hud{font-size:.62rem}button{padding:5px 8px}h1{letter-spacing:.08em;margin-right:-.08em}.glyphs{letter-spacing:.3em;font-size:1.25rem}.house{letter-spacing:.3em}}
+@media (max-height:520px) and (orientation:landscape){#top .glyphs,#top .cue{display:none}h1{font-size:14vh}}
 </style>
 </head>
 <body>
+<picture id="poster" aria-hidden="true"><source media="(orientation: portrait)" srcset="poster-tall.webp"><img src="poster-wide.webp" alt="" fetchpriority="high"></picture>
 <canvas id="c" aria-hidden="true"></canvas>
 <div class="pillar l" aria-hidden="true"></div>
 <div class="pillar r" aria-hidden="true"></div>
@@ -85,6 +93,6 @@ section{padding-left:max(6vw,62px);padding-right:max(6vw,62px)}
   <p class="links" style="margin-top:2rem"><a href="https://github.com/Shanjiv931">GitHub</a><a href="#top">Climb back out</a></p>
 </section>
 </main>
-<script src="engine.js"></script>
+<script src="engine.js" defer></script>
 </body>
 </html>

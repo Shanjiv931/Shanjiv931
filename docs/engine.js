@@ -28,8 +28,10 @@ void holeCam(out vec3 ro,out vec3 f,out vec3 r,out vec3 u){
 mat2 roll(float a){return mat2(cos(a),-sin(a),sin(a),cos(a));}
 `;
 
-const SCENE = HEAD + COMMON + `
+const SCENE_BODY = COMMON + `
 uniform float horizon, camX;
+uniform sampler2D land;
+uniform float stride;
 in vec2 vUv; out vec4 o;
 
 float noise(vec3 x){
@@ -111,10 +113,11 @@ vec3 blackHole(vec2 uv){
   float b=sqrt(h2);
   if(b>18.)return sky(normalize(v-(ro-v*dot(ro,v))*2./h2));
   for(int i=0;i<260;i++){
+    if(float(i)*stride>=260.)break;
     float d=length(p);
     if(d<1.){fell=true;break;}
     if(d>max(32.,dist+8.)&&dot(p,v)>0.)break;
-    float dt=clamp(.075*d,.04,1.1);
+    float dt=clamp(.075*d,.04,1.1)*stride;
     if(i==0)dt*=hash(vec3(gl_FragCoord.xy,1.));
     v+=-1.5*h2*p/pow(d,5.)*dt;
     vec3 n=p+v*dt;
@@ -228,9 +231,12 @@ void main(){
   vec2 uv=(2.*gl_FragCoord.xy-res)/m;
   vec3 ro=vec3(camX,1.5,0.);
   vec3 rd=normalize(vec3(uv.x,uv.y-horizon,1.55));
-  vec4 land=desert(ro,rd);
-  vec3 col=land.rgb;
-  if(land.a<.5){
+#ifdef LAND
+  o=desert(ro,rd);
+#else
+  vec4 ground=texelFetch(land,ivec2(gl_FragCoord.xy),0);
+  vec3 col=ground.rgb;
+  if(ground.a<.5){
     col=blackHole(uv);
     float above=max(rd.y,0.);
     col+=haze(rd)*exp(-above*13.)*.7;
@@ -243,7 +249,8 @@ void main(){
       col+=vec3(1.,.72,.35)*exp(-length(uv-s)*44.)*.8;
     }
   }
-  o=vec4(col,land.a);
+  o=vec4(col,ground.a);
+#endif
 }`;
 
 const PARTICLE_VS = HEAD + COMMON + `
@@ -341,31 +348,39 @@ void main(){
 
 function fallback(err) {
   if (err) console.error(err);
-  canvas.style.background = 'radial-gradient(circle at 50% 36%,#000 0 9%,#ffd9a0 9.5%,#c2500a 14%,#1a0802 34%,#000 70%)';
+  canvas.remove(); // the poster behind it remains
 }
 
 const gl = canvas.getContext('webgl2', { antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: capture });
 
+const parallel = gl && gl.getExtension('KHR_parallel_shader_compile');
 function program(vs, fs) {
   const p = gl.createProgram();
-  for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
-    const s = gl.createShader(type);
-    gl.shaderSource(s, src);
-    gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
-    gl.attachShader(p, s);
-  }
+  const shaders = [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].map(([type, src]) => {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    gl.attachShader(p, sh);
+    return sh;
+  });
   gl.linkProgram(p);
-  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
-  const u = {};
-  for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) {
-    const name = gl.getActiveUniform(p, i).name;
-    u[name] = gl.getUniformLocation(p, name);
-  }
-  return { p, u };
+  return { p, shaders, u: {} };
 }
 
-let P, targets = [], size = '', hdr;
+async function ready(prog) {
+  while (parallel && !gl.getProgramParameter(prog.p, parallel.COMPLETION_STATUS_KHR)) {
+    await new Promise(r => setTimeout(r, 30));
+  }
+  if (!gl.getProgramParameter(prog.p, gl.LINK_STATUS)) {
+    throw new Error(prog.shaders.map(sh => gl.getShaderInfoLog(sh)).join() + gl.getProgramInfoLog(prog.p));
+  }
+  for (let i = 0; i < gl.getProgramParameter(prog.p, gl.ACTIVE_UNIFORMS); i++) {
+    const name = gl.getActiveUniform(prog.p, i).name;
+    prog.u[name] = gl.getUniformLocation(prog.p, name);
+  }
+}
+
+let P, targets = [], size = '', landKey = '', hdr, stride = 1;
 function target(w, h) {
   const t = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, t);
@@ -383,8 +398,9 @@ function allocate(w, h, sw, sh) {
   size = key;
   targets.forEach(x => { gl.deleteTexture(x.t); gl.deleteFramebuffer(x.fb); });
   canvas.width = w; canvas.height = h;
-  // [0] scene, [1] scene plus particles, [2..] bloom chain
-  targets = [target(sw, sh), target(sw, sh)];
+  // [0] scene, [1] scene plus particles, [2] cached desert, [3..] bloom chain
+  landKey = '';
+  targets = [target(sw, sh), target(sw, sh), target(sw, sh)];
   for (let i = 1; i <= 6; i++) targets.push(target(Math.max(sw >> i, 2), Math.max(sh >> i, 2)));
 }
 
@@ -403,7 +419,7 @@ function pass(prog, out, textures, set) {
 }
 
 function render(v) {
-  const [scene, lit, ...mips] = targets;
+  const [scene, lit, land, ...mips] = targets;
   const common = u => {
     gl.uniform2f(u.res, scene.w, scene.h);
     gl.uniform2f(u.holeC, v.holeX, v.holeY);
@@ -412,7 +428,13 @@ function render(v) {
     gl.uniform1f(u.yaw, v.yaw);
     gl.uniform1f(u.pitch, v.pitch);
   };
-  pass(P.scene, scene, {}, u => { common(u); gl.uniform1f(u.horizon, v.horizon); gl.uniform1f(u.camX, v.camX); });
+  const view3d = u => { gl.uniform1f(u.horizon, v.horizon); gl.uniform1f(u.camX, v.camX); };
+  const key = v.horizon.toFixed(3) + v.camX.toFixed(2);
+  if (key !== landKey) {
+    landKey = key;
+    pass(P.land, land, {}, u => { gl.uniform2f(u.res, land.w, land.h); view3d(u); });
+  }
+  pass(P.scene, scene, { land }, u => { common(u); view3d(u); gl.uniform1f(u.stride, stride); });
 
   // Copy the scene, then add particles on top with additive blending.
   gl.bindFramebuffer(gl.READ_FRAMEBUFFER, scene.fb);
@@ -445,7 +467,12 @@ function render(v) {
 // Interaction --------------------------------------------------------
 let running = !still, dirty = true, time = 2, last = 0, born = 0;
 let drag = null, tyaw = 0, tpitch = .1, yaw = 0, pitch = .1, mx = 0, smx = 0, depth = 0;
-let quality = Math.min(devicePixelRatio || 1, 1.25) * .8, slow = 0;
+const net = navigator.connection || {};
+const saver = net.saveData || /2g/.test(net.effectiveType || '');
+const weak = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4;
+const budget = weak ? 6e5 : 1.5e6;
+let scale = 1, spent = 0, frames = 0;
+const sharpness = () => Math.min(devicePixelRatio || 1, 1.5, Math.sqrt(budget / (innerWidth * innerHeight))) * scale;
 
 const view = () => {
   const narrow = innerWidth < innerHeight;
@@ -478,33 +505,56 @@ function frame(ms) {
   smx += (mx - smx) * ease;
   if (running) {
     time += Math.min(gap / 1000, .05);
-    slow = gap > 30 ? slow + 1 : Math.max(slow - 2, 0);
-    if (slow > 24 && quality > .4) { quality *= .85; slow = 0; }
+    // Ignore long gaps: they come from hidden tabs, not from a slow GPU.
+    if (gap < 250) { spent += gap; frames++; }
+    if (frames >= 40) {
+      const average = spent / frames;
+      if (average > 26) {
+        if (stride < 1.6) stride += .3; else scale = Math.max(scale * .87, .6);
+      } else if (average < 18) {
+        if (scale < 1) scale = Math.min(scale * 1.08, 1); else stride = Math.max(stride - .15, 1);
+      }
+      spent = frames = 0;
+    }
   }
-  const w = Math.round(innerWidth * quality), h = Math.round(innerHeight * quality);
+  const q = sharpness();
+  const w = Math.round(innerWidth * q), h = Math.round(innerHeight * q);
   allocate(w, h, w, h);
   const v = view();
   v.fade = still ? 1 : Math.min((ms - born) / 1800, 1);
   if (v.fade < 1) dirty = true;
   render(v);
+  canvas.classList.add('live');
   document.getElementById('alt').textContent = 'DISTANCE ' + v.dist.toFixed(1) + ' Rs';
 }
 
 try {
   if (!gl) throw new Error('WebGL2 unavailable');
+  if (saver && !capture) throw null; // data saver: the poster image stays
   hdr = !!gl.getExtension('EXT_color_buffer_float');
   P = {
-    scene: program(QUAD, SCENE), dust: program(PARTICLE_VS, PARTICLE_FS),
+    land: program(QUAD, HEAD + '#define LAND\n' + SCENE_BODY), scene: program(QUAD, HEAD + SCENE_BODY), dust: program(PARTICLE_VS, PARTICLE_FS),
     down: program(QUAD, DOWN), up: program(QUAD, UP), grade: program(QUAD, GRADE),
   };
+  Promise.all(Object.values(P).map(ready)).then(begin, fallback);
+} catch (e) { fallback(e); }
+
+function begin() {
   if (capture) {
+    // Still frames for the page poster.
+    window.still = (w, h) => {
+      allocate(w, h, w, h);
+      const narrow = w < h;
+      render({ time: 2, yaw: 0, pitch: .1, dist: narrow ? 27 : 22, holeX: 0, holeY: narrow ? .42 : .3, horizon: narrow ? -.7 : -.64, camX: 0, fade: 1 });
+      return new Promise(r => canvas.toBlob(r, 'image/webp', .72));
+    };
     // Offline renderer for the README banner: window.renderAt(seconds).
     window.renderAt = t => {
       allocate(1200, 480, 1800, 720);
       render({ time: t, yaw: 0, pitch: .1, dist: 19, holeX: 0, holeY: .27, horizon: -.66, camX: 0, fade: 1 });
     };
   } else requestAnimationFrame(frame);
-} catch (e) { fallback(e); }
+}
 
 addEventListener('resize', () => dirty = true);
 addEventListener('pointerdown', e => { if (!e.target.closest('a,button')) drag = [e.clientX, e.clientY, tyaw, tpitch]; });
