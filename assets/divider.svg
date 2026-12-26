@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 30" width="1200" height="30" aria-hidden="true">
+<style>.c{animation:c 6s linear infinite}@keyframes c{from{transform:translateX(-300px)}to{transform:translateX(1500px)}}@media (prefers-reduced-motion:reduce){.c{animation:none}}</style>
+<defs><linearGradient id="a"><stop offset="0" stop-color="#ff7a18" stop-opacity="0"/><stop offset=".5" stop-color="#ff9d42"/><stop offset="1" stop-color="#ff7a18" stop-opacity="0"/></linearGradient>
+<linearGradient id="b"><stop offset="0" stop-color="#ff9d42" stop-opacity="0"/><stop offset="1" stop-color="#ff9d42"/></linearGradient></defs>
+<rect x="0" y="14" width="1200" height="2" fill="url(#a)"/>
+<g class="c"><rect x="0" y="13" width="220" height="4" fill="url(#b)"/><circle cx="222" cy="15" r="4" fill="#fff1d6"/></g>
+</svg>

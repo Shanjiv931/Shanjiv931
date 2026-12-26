@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 580 210" width="580" height="210" role="img" aria-label="CartShare: Collaborative shopping: shared carts, free-shipping tracker and a split expense ledger.">
+<style>.o{animation:o 10s linear infinite}@keyframes o{to{stroke-dashoffset:-100}}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+<defs><radialGradient id="g"><stop offset="0" stop-color="#ff7a18" stop-opacity=".4"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs>
+<rect x="1" y="1" width="578" height="208" rx="4" fill="#120b04" stroke="#7a5a22" stroke-width="2"/>
+<rect x="9" y="9" width="562" height="192" fill="none" stroke="#d9a441" stroke-opacity=".35"/>
+<circle cx="505" cy="62" r="80" fill="url(#g)"/>
+<g fill="none" transform="rotate(-18 505 62)">
+<ellipse cx="505" cy="62" rx="52" ry="14" stroke="#5a2c0a"/>
+<ellipse class="o" cx="505" cy="62" rx="52" ry="14" pathLength="100" stroke="#ffd9a0" stroke-width="3" stroke-linecap="round" stroke-dasharray="14 86"/>
+</g>
+<circle cx="505" cy="62" r="17" fill="#000" stroke="#ff9d42" stroke-width="2"/>
+<g style="font-family:'JetBrains Mono','Fira Code',Consolas,monospace">
+<text x="505" y="180" text-anchor="middle" font-size="34" fill="#c8973c" style="font-family:'Noto Sans Egyptian Hieroglyphs','Segoe UI Historic',serif">&#x132F9;</text>
+<text x="26" y="34" font-size="12" letter-spacing="3" fill="#ff7a18">TABLET 04 // INTERNSHIP</text>
+<text x="26" y="66" font-size="25" font-weight="700" fill="#fff1d6">CartShare</text>
+<text x="26" y="100" font-size="15" fill="#cdb29b">Collaborative shopping: shared carts,</text><text x="26" y="123" font-size="15" fill="#cdb29b">free-shipping tracker and a split</text><text x="26" y="146" font-size="15" fill="#cdb29b">expense ledger.</text>
+<text x="26" y="185" font-size="13" fill="#9a735a">React · Vite · CSS</text>
+</g>
+</svg>
