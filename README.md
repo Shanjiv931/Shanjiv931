@@ -1,4 +1,4 @@
-<a href="https://shanjiv931.github.io/Shanjiv931/"><img src="assets/banner.svg" width="100%" alt="Shanjiv: black hole banner"></a>
+<a href="https://shanjiv931.github.io/Shanjiv931/"><img src="assets/banner.webp" width="100%" alt="Shanjiv: a black hole above the pyramids"></a>
 
 <p align="center"><a href="https://shanjiv931.github.io/Shanjiv931/"><img src="assets/enter.svg" width="70%" alt="Enter the realm (interactive 3D)"></a></p>
 
